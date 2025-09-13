@@ -9,29 +9,38 @@ RUN apt-get update && \
 # Install the PHP extensions needed for Laravel (PostgreSQL, Zip, etc.)
 RUN docker-php-ext-install pdo pdo_pgsql zip bcmath
 
-# Set the working directory inside the container
+# Set working directory inside container
 WORKDIR /var/www/html
 
-# Copy the application files from your repository into the container
+# Copy application files
 COPY . .
 
-# Install Composer (PHP package manager)
+# Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
-# Install application dependencies (no dev packages)
+# Install application dependencies without dev packages
 RUN composer install --optimize-autoloader --no-dev --no-interaction
 
-# Set the correct permissions for Laravel's storage and cache folders
+# Set permissions for storage and cache
 RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
 RUN chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
 
-# Configure Apache to point to Laravel's public directory
+# Enable Apache rewrite and set web root to Laravel public
 RUN a2enmod rewrite
 RUN sed -i 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf
 
-# EXCLUDE clear config/cache/artisan commands from build.
-# Instead, set Render's "Start Command" or Post Deploy Command to:
-# php artisan config:clear && php artisan cache:clear
+# Add a startup script to run migrations etc.
+RUN echo '#!/bin/sh\n\
+php artisan config:clear\n\
+php artisan cache:clear\n\
+php artisan session:table\n\
+php artisan migrate --force\n\
+apache2-foreground\n' > /usr/local/bin/startup.sh
 
-# Set default Apache port
+RUN chmod +x /usr/local/bin/startup.sh
+
+# Expose port 80
 EXPOSE 80
+
+# Use the startup script as the container entrypoint
+CMD ["sh", "/usr/local/bin/startup.sh"]
