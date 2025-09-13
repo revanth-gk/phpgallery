@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Image as ImageModel;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Intervention\Image\Facades\Image as InterventionImage;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -16,6 +17,11 @@ class ImageService
 
         $file->storeAs('images', $filename, 'public');
 
+        // For local development on Windows, also copy to public directory
+        if (app()->environment('local')) {
+            copy($file->getRealPath(), public_path('images/' . $filename));
+        }
+
         $image = InterventionImage::make($file);
 
         $thumbnail = clone $image;
@@ -24,6 +30,11 @@ class ImageService
             $constraint->upsize();
         });
         $thumbnail->save(storage_path("app/public/thumbnails/{$filename}"));
+
+        // For local development, also save thumbnail to public directory
+        if (app()->environment('local')) {
+            $thumbnail->save(public_path("thumbnails/{$filename}"));
+        }
 
         $exif = [];
         try {
@@ -41,7 +52,7 @@ class ImageService
             'height' => $image->height(),
             'size_bytes' => $file->getSize(),
             'exif_data' => $exif,
-            'user_id' => auth()->id(),
+            'user_id' => Auth::id(),
             // legacy album_id unused for new many-to-many
         ]);
 

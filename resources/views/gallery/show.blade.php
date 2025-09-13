@@ -5,7 +5,7 @@
 
     <div class="py-6 max-w-5xl mx-auto sm:px-6 lg:px-8">
         <div class="bg-white p-6 rounded shadow">
-            <img src="{{ asset('storage/images/' . $image->filename) }}" alt="{{ $image->title }}" class="w-full max-h-[600px] object-contain mx-auto"/>
+            <img src="{{ $image->url }}" alt="{{ $image->title }}" class="w-full max-h-[600px] object-contain mx-auto"/>
 
             <div class="mt-4 space-y-2 text-gray-700">
                 <p><strong>Uploaded by:</strong> {{ $image->user?->name ?? 'Unknown' }}</p>
@@ -48,7 +48,7 @@
                                 <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white px-3 py-1 rounded w-full border border-purple-700">Remove from "{{ $al->name }}"</button>
                             </form>
                         @endforeach
-                        <form method="POST" action="" onsubmit="return ensureAlbumSelectedAdd('{{ $image->uuid }}');">
+                        <form method="POST" action="" onsubmit="return ensureAlbumSelectedAdd('{{ $image->uuid }}');" data-base-url="{{ url('/albums') }}">
                             @csrf
                             <label for="album_select" class="block text-sm mb-1">Add to album</label>
                             <select id="album_select" name="album_id" class="border rounded p-2 w-full">
@@ -107,7 +107,7 @@
             return false;
         }
         const form = select.closest('form');
-        const base = '{{ url('/albums') }}';
+        const base = form.getAttribute('data-base-url');
         form.setAttribute('action', base + '/' + select.value + '/images/' + imageUuid);
         return true;
     }

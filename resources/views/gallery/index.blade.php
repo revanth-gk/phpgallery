@@ -21,7 +21,7 @@
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
             @foreach ($images as $galleryImage)
             <a href="{{ route('gallery.show', $galleryImage->uuid) }}" class="block rounded shadow hover:shadow-lg overflow-hidden">
-                <img src="{{ asset('storage/thumbnails/' . $galleryImage->filename) }}" alt="{{ $galleryImage->title }}" class="w-full h-48 object-contain"/>
+                <img src="{{ $galleryImage->thumbnail }}" alt="{{ $galleryImage->title }}" class="w-full h-48 object-contain"/>
                 <div class="p-2 bg-white">
                     <h3 class="font-semibold text-sm truncate">{{ $galleryImage->title }}</h3>
                     <p class="text-xs text-gray-500 truncate">Uploaded by {{ $galleryImage->user?->name ?? 'Unknown' }}</p>

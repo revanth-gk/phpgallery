@@ -4,6 +4,9 @@ namespace App\Services;
 
 use App\Models\AIGeneration;
 use App\Models\Image;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Intervention\Image\Facades\Image as InterventionImage;
@@ -12,8 +15,13 @@ class AIImageService
 {
     public function generateImage(string $prompt, array $options = []): AIGeneration
     {
+        $userId = Auth::id();
+        if (!$userId) {
+            throw new \Exception('User must be authenticated to generate images');
+        }
+
         $generation = AIGeneration::create([
-            'user_id' => auth()->id(),
+            'user_id' => $userId,
             'provider' => 'huggingface',
             'model_name' => 'stabilityai/stable-diffusion-2-1',
             'prompt' => $prompt,
@@ -22,17 +30,69 @@ class AIImageService
         ]);
 
         try {
-            $image = $this->createPlaceholderImage($prompt);
+            // Check if we have a real AI service configured
+            if (env('HUGGINGFACE_API_KEY') || env('REPLICATE_API_TOKEN') || env('OPENAI_API_KEY')) {
+                $image = $this->generateRealAIImage($prompt, $options);
+            } else {
+                // Fallback to placeholder for demo purposes
+                $image = $this->createPlaceholderImage($prompt);
+            }
 
             $filename = 'ai_' . Str::uuid() . '.jpg';
             $path = "images/{$filename}";
 
-            Storage::put('public/' . $path, $image);
+            // Ensure directories exist
+            if (!Storage::exists('public/images')) {
+                Storage::makeDirectory('public/images');
+            }
+            if (!Storage::exists('public/thumbnails')) {
+                Storage::makeDirectory('public/thumbnails');
+            }
+            
+            // Ensure public directories exist for local development
+            if (app()->environment('local')) {
+                if (!file_exists(public_path('images'))) {
+                    mkdir(public_path('images'), 0755, true);
+                }
+                if (!file_exists(public_path('thumbnails'))) {
+                    mkdir(public_path('thumbnails'), 0755, true);
+                }
+            }
 
-            $intervention = InterventionImage::make(storage_path("app/public/{$path}"));
+            // Save the main image to storage
+            Storage::put('public/' . $path, $image);
+            Log::info('Saved main image to storage', ['path' => 'public/' . $path]);
+
+            // For local development, also save to public directory
+            if (app()->environment('local')) {
+                file_put_contents(public_path('images' . DIRECTORY_SEPARATOR . $filename), $image);
+                Log::info('Saved main image to public directory', ['path' => public_path('images' . DIRECTORY_SEPARATOR . $filename)]);
+            }
+
+            // Create intervention image from the raw data
+            $intervention = InterventionImage::make($image);
             $thumbnail = clone $intervention;
             $thumbnail->fit(300, 300);
-            $thumbnail->save(storage_path("app/public/thumbnails/{$filename}"));
+            
+            // Save thumbnail to storage (fix Windows path issue)
+            $thumbnailData = $thumbnail->encode('jpg', 85);
+            Storage::put('public/thumbnails/' . $filename, $thumbnailData);
+            Log::info('Saved thumbnail to storage', ['path' => 'public/thumbnails/' . $filename]);
+
+            // For local development, also save thumbnail to public directory
+            if (app()->environment('local')) {
+                $thumbnail->save(public_path('thumbnails' . DIRECTORY_SEPARATOR . $filename));
+                Log::info('Saved thumbnail to public directory', ['path' => public_path('thumbnails' . DIRECTORY_SEPARATOR . $filename)]);
+            }
+
+            // Get file size safely
+            $imageSize = 0;
+            try {
+                $imageSize = Storage::size('public/' . $path);
+            } catch (\Exception $e) {
+                Log::warning('Could not determine image size', ['path' => 'public/' . $path, 'error' => $e->getMessage()]);
+                $imageSize = strlen($image); // Use raw data size as fallback
+            }
 
             $imageRecord = Image::create([
                 'filename' => $filename,
@@ -41,10 +101,12 @@ class AIImageService
                 'mime_type' => 'image/jpeg',
                 'width' => $intervention->width(),
                 'height' => $intervention->height(),
-                'size_bytes' => Storage::size('public/' . $path),
-                'user_id' => auth()->id(),
+                'size_bytes' => $imageSize,
+                'user_id' => $userId,
                 'privacy_level' => 'public'
             ]);
+            
+            Log::info('Created image record', ['id' => $imageRecord->id, 'filename' => $filename]);
 
             $generation->update([
                 'image_id' => $imageRecord->id,
@@ -62,29 +124,191 @@ class AIImageService
 
     private function createPlaceholderImage(string $prompt): string
     {
-        $image = InterventionImage::canvas(512, 512, '#667eea');
-        $image->fill('#f093fb');
+        try {
+            $image = InterventionImage::canvas(512, 512, '#667eea');
+            
+            // Create a nice gradient background
+            $image->fill('#f093fb');
+            
+            // Add some visual elements
+            $image->circle(200, 150, 150, function ($draw) {
+                $draw->background('#ffffff');
+                $draw->border(3, '#667eea');
+            });
+            
+            $image->circle(100, 350, 400, function ($draw) {
+                $draw->background('#ffffff');
+                $draw->border(3, '#f093fb');
+            });
 
-        $words = explode(' ', $prompt);
-        $lines = array_chunk($words, 3);
-        $y = 200;
-        foreach (array_slice($lines, 0, 5) as $line) {
-            $text = implode(' ', $line);
-            $image->text($text, 256, $y, function($font) {
-                $font->file(public_path('fonts/arial.ttf') ?: null);
+            // Add text without requiring external fonts
+            $words = explode(' ', $prompt);
+            $lines = array_chunk($words, 3);
+            $y = 200;
+            foreach (array_slice($lines, 0, 4) as $line) {
+                $text = implode(' ', $line);
+                if (strlen($text) > 25) {
+                    $text = substr($text, 0, 22) . '...';
+                }
+                $image->text($text, 256, $y, function($font) {
+                    $font->size(20);
+                    $font->color('#333333');
+                    $font->align('center');
+                    $font->valign('middle');
+                });
+                $y += 35;
+            }
+            
+            // Add "AI Generated" watermark
+            $image->text('✨ AI Generated Demo', 256, 450, function($font) {
+                $font->size(16);
+                $font->color('#666666');
+                $font->align('center');
+            });
+
+            return $image->encode('jpg', 85);
+        } catch (\Exception $e) {
+            // If image creation fails, create a simple colored rectangle
+            $fallbackImage = InterventionImage::canvas(512, 512, '#667eea');
+            $fallbackImage->text('AI Generated Image\n(Demo)', 256, 256, function($font) {
                 $font->size(24);
                 $font->color('#ffffff');
                 $font->align('center');
                 $font->valign('middle');
             });
-            $y += 40;
+            return $fallbackImage->encode('jpg', 85);
         }
-        $image->text('AI Generated Demo', 256, 450, function($font) {
-            $font->size(16);
-            $font->color('#ffffff');
-            $font->align('center');
-        });
+    }
 
-        return $image->encode('jpg', 80);
+    private function generateRealAIImage(string $prompt, array $options = []): string
+    {
+        // Hugging Face Inference API integration
+        if (env('HUGGINGFACE_API_KEY')) {
+            return $this->generateWithHuggingFace($prompt, $options);
+        }
+        
+        // Replicate API integration
+        if (env('REPLICATE_API_TOKEN')) {
+            return $this->generateWithReplicate($prompt, $options);
+        }
+        
+        // OpenAI DALL-E integration
+        if (env('OPENAI_API_KEY')) {
+            return $this->generateWithOpenAI($prompt, $options);
+        }
+        
+        // Fallback to placeholder
+        return $this->createPlaceholderImage($prompt);
+    }
+
+    private function generateWithHuggingFace(string $prompt, array $options = []): string
+    {
+        $apiKey = env('HUGGINGFACE_API_KEY');
+        $model = env('HUGGINGFACE_MODEL', 'black-forest-labs/FLUX.1-dev');
+        
+        if (!$apiKey) {
+            throw new \Exception('Hugging Face API key not configured');
+        }
+        
+        // Enhance prompt with style if specified
+        $enhancedPrompt = $this->enhancePromptWithStyle($prompt, $options);
+        
+        try {
+            Log::info('Attempting Hugging Face API call', ['model' => $model, 'prompt' => $enhancedPrompt]);
+            
+            // Parse size options
+            $size = $options['size'] ?? '512x512';
+            [$width, $height] = explode('x', $size);
+            
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer ' . $apiKey,
+                'Content-Type' => 'application/json',
+            ])->timeout(60)->post("https://api-inference.huggingface.co/models/{$model}", [
+                'inputs' => $enhancedPrompt,
+                'parameters' => [
+                    'num_inference_steps' => 20,
+                    'guidance_scale' => 7.5,
+                    'width' => (int)$width,
+                    'height' => (int)$height,
+                ]
+            ]);
+            
+            Log::info('Hugging Face API response', ['status' => $response->status(), 'length' => strlen($response->body())]);
+            
+            if ($response->successful()) {
+                $imageData = $response->body();
+                
+                // Validate that we received image data
+                if (strlen($imageData) < 1000) {
+                    // If response is too small, it might be an error message
+                    $errorData = json_decode($imageData, true);
+                    if (isset($errorData['error'])) {
+                        Log::error('Hugging Face API Error', ['error' => $errorData['error']]);
+                        throw new \Exception('Hugging Face API Error: ' . $errorData['error']);
+                    }
+                    Log::error('Invalid image data size', ['size' => strlen($imageData)]);
+                    throw new \Exception('Invalid image data received from Hugging Face (size: ' . strlen($imageData) . ' bytes)');
+                }
+                
+                Log::info('Successfully received image from Hugging Face', ['size' => strlen($imageData)]);
+                return $imageData;
+            } else {
+                $errorData = $response->json();
+                $errorMessage = $errorData['error'] ?? 'Unknown error from Hugging Face API';
+                Log::error('Hugging Face API HTTP Error', ['status' => $response->status(), 'error' => $errorMessage]);
+                throw new \Exception('Hugging Face API Error (' . $response->status() . '): ' . $errorMessage);
+            }
+            
+        } catch (\Exception $e) {
+            // Log the error
+            Log::error('Hugging Face API failed: ' . $e->getMessage());
+            
+            // Create an enhanced placeholder with error info
+            return $this->createPlaceholderImage($prompt . ' [API Error: ' . $e->getMessage() . ']');
+        }
+    }
+
+    /**
+     * Enhance the prompt with style modifiers
+     */
+    private function enhancePromptWithStyle(string $prompt, array $options = []): string
+    {
+        $style = $options['style'] ?? '';
+        
+        if (empty($style)) {
+            return $prompt;
+        }
+        
+        $styleModifiers = [
+            'photorealistic' => 'photorealistic, high resolution, ultra detailed, professional photography',
+            'digital_art' => 'digital art, concept art, artstation trending, highly detailed',
+            'oil_painting' => 'oil painting, classical art style, painted by master artist',
+            'watercolor' => 'watercolor painting, soft brush strokes, artistic',
+            'anime' => 'anime style, manga art, japanese animation style',
+            'cyberpunk' => 'cyberpunk style, neon lights, futuristic, dark atmosphere, sci-fi',
+            'fantasy' => 'fantasy art, magical, mythical, epic fantasy style'
+        ];
+        
+        $modifier = $styleModifiers[$style] ?? '';
+        
+        if (!empty($modifier)) {
+            return $prompt . ', ' . $modifier;
+        }
+        
+        return $prompt;
+    }
+
+    private function generateWithReplicate(string $prompt, array $options = []): string
+    {
+        // TODO: Implement Replicate API call
+        // For now, return placeholder
+        return $this->createPlaceholderImage($prompt);
+    }
+
+    private function generateWithOpenAI(string $prompt, array $options = []): string
+    {
+        // TODO: Implement OpenAI DALL-E API call
+        // For now, return placeholder
+        return $this->createPlaceholderImage($prompt);
     }
 }

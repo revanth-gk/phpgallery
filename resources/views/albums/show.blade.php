@@ -24,7 +24,7 @@
                 @foreach($album->images as $img)
                 <div class="rounded shadow overflow-hidden bg-gray-50">
                     <a href="{{ route('gallery.show', $img->uuid) }}">
-                        <img src="{{ asset('storage/thumbnails/' . $img->filename) }}" alt="{{ $img->title }}" class="w-full h-40 object-contain bg-white"/>
+                        <img src="{{ $img->thumbnail }}" alt="{{ $img->title }}" class="w-full h-40 object-contain bg-white"/>
                     </a>
                     <div class="p-2 text-sm">
                         <div class="font-semibold truncate">{{ $img->title }}</div>
@@ -55,7 +55,7 @@
                 @foreach($availableImages as $img)
                 <div class="rounded shadow overflow-hidden bg-gray-50">
                     <a href="{{ route('gallery.show', $img->uuid) }}">
-                        <img src="{{ asset('storage/thumbnails/' . $img->filename) }}" alt="{{ $img->title }}" class="w-full h-40 object-contain bg-white"/>
+                        <img src="{{ $img->thumbnail }}" alt="{{ $img->title }}" class="w-full h-40 object-contain bg-white"/>
                     </a>
                     <div class="p-2 text-sm">
                         <div class="font-semibold truncate">{{ $img->title }}</div>

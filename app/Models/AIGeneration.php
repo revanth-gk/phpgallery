@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class AIGeneration extends Model
 {
+    protected $table = 'ai_generations';
+    
     protected $fillable = [
         'image_id', 'user_id', 'provider', 'model_name',
         'prompt', 'parameters', 'external_id', 'status', 'error_message'
