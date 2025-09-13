@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 class ImageService
 {
-    public function uploadImage(UploadedFile $file, array $albumIds = []): ImageModel
+    public function uploadImage(UploadedFile $file, array $albumIds = [], string $privacyLevel = 'public'): ImageModel
     {
         $filename = Str::uuid() . '.' . $file->getClientOriginalExtension();
 
@@ -74,6 +74,7 @@ class ImageService
             'size_bytes' => $file->getSize(),
             'exif_data' => $exif,
             'user_id' => Auth::id(),
+            'privacy_level' => $privacyLevel,
             // legacy album_id unused for new many-to-many
         ]);
 

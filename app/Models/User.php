@@ -18,6 +18,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'ai_provider',
         'ai_model',
         'ai_api_key',
+        'role',
     ];
 
     protected $hidden = [
@@ -39,6 +40,54 @@ class User extends Authenticatable implements MustVerifyEmail
     public function images()
     {
         return $this->hasMany(Image::class);
+    }
+
+    /**
+     * Get all comments by this user.
+     */
+    public function comments()
+    {
+        return $this->hasMany(Comment::class);
+    }
+
+    /**
+     * Get all likes by this user.
+     */
+    public function likes()
+    {
+        return $this->hasMany(Like::class);
+    }
+
+    /**
+     * Check if user has a specific role.
+     */
+    public function hasRole(string $role): bool
+    {
+        return $this->role === $role;
+    }
+
+    /**
+     * Check if user is admin.
+     */
+    public function isAdmin(): bool
+    {
+        return $this->role === 'admin';
+    }
+
+    /**
+     * Check if user is editor or admin.
+     */
+    public function canEdit(): bool
+    {
+        return in_array($this->role, ['editor', 'admin']);
+    }
+
+    /**
+     * Check if user can manage users.
+     */
+    public function canManageUsers(): bool
+    {
+        return $this->role === 'admin';
     }
 
     /**

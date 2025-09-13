@@ -48,6 +48,7 @@ php artisan config:clear\n\
 php artisan cache:clear\n\
 php artisan view:clear\n\
 php artisan route:clear\n\
+php artisan storage:link || true\n\
 php artisan session:table || true\n\
 php artisan migrate --force\n\
 apache2-foreground\n' > /usr/local/bin/startup.sh

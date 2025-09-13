@@ -3,9 +3,12 @@
 use App\Http\Controllers\AlbumController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\CommentController;
 use App\Http\Controllers\GalleryController;
+use App\Http\Controllers\LikeController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\AIController;
+use App\Http\Controllers\AdminController;
 use Illuminate\Support\Facades\Route;
 
 // Route::get('/', function () {
@@ -36,6 +39,22 @@ Route::middleware('auth')->group(function () {
     Route::get('/ai/create', [AIController::class, 'create'])->name('ai.create');
     Route::post('/ai/generate', [AIController::class, 'generate'])->name('ai.generate');
     Route::get('/ai/history', [AIController::class, 'history'])->name('ai.history');
+    
+    // Social features
+    Route::post('/images/{uuid}/comments', [CommentController::class, 'store'])->name('comments.store');
+    Route::put('/comments/{comment}', [CommentController::class, 'update'])->name('comments.update');
+    Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
+    Route::post('/images/{uuid}/like', [LikeController::class, 'toggle'])->name('likes.toggle');
+    
+    // Admin routes
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('/', [AdminController::class, 'index'])->name('index');
+        Route::get('/users', [AdminController::class, 'users'])->name('users');
+        Route::put('/users/{user}/role', [AdminController::class, 'updateUserRole'])->name('users.role');
+        Route::get('/content', [AdminController::class, 'content'])->name('content');
+        Route::delete('/images/{image}', [AdminController::class, 'deleteImage'])->name('images.delete');
+    });
+    
     Route::delete('/user/delete', [UserController::class, 'destroy'])->name('user.destroy');
 
     // Profile routes for Breeze views (delete-user-form references route('profile.destroy'))

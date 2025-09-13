@@ -62,7 +62,7 @@
 <body>
     <div class="container">
         <div class="logo">
-            <img src="{{ asset('images/image.png') }}" alt="Laravel Logo">
+            <x-application-logo class="w-64 h-64 fill-current text-white" />
         </div>
 
         <div class="auth-buttons">

@@ -13,7 +13,18 @@ class GalleryController extends Controller
 {
     public function index(Request $request)
     {
-        $query = Image::with(['user', 'albums'])->where('user_id', auth()->id())->latest();
+        // Show public images from all users (Pinterest-style) or user's own images based on view parameter
+        $view = $request->input('view', 'public'); // 'public' or 'mine'
+        
+        if ($view === 'mine' && auth()->check()) {
+            // Show all user's images (including private and draft)
+            $query = Image::with(['user', 'albums', 'likes'])->where('user_id', auth()->id())->latest();
+        } else {
+            // Show only public images for the public gallery
+            $query = Image::with(['user', 'albums', 'likes'])
+                         ->public()
+                         ->latest();
+        }
 
         if ($search = $request->input('search')) {
             $query->where('title', 'like', "%{$search}%")
@@ -27,14 +38,23 @@ class GalleryController extends Controller
         }
 
         $images = $query->paginate(24);
-        $albums = Album::where('user_id', auth()->id())->withCount('images')->get();
+        
+        // Only show user's albums when viewing 'mine'
+        $albums = [];
+        if ($view === 'mine' && auth()->check()) {
+            $albums = Album::where('user_id', auth()->id())->withCount('images')->get();
+        }
 
-        return view('gallery.index', compact('images', 'albums'));
+        return view('gallery.index', compact('images', 'albums', 'view'));
     }
 
     public function show(string $uuid)
     {
-        $image = Image::with(['user', 'albums'])->where('uuid', $uuid)->firstOrFail();
+        $image = Image::with(['user', 'albums', 'comments.user', 'likes'])->where('uuid', $uuid)->firstOrFail();
+        
+        // Check if user can view this image
+        $this->authorize('view', $image);
+        
         return view('gallery.show', compact('image'));
     }
 
@@ -50,6 +70,7 @@ class GalleryController extends Controller
             'images.*' => 'required|image|max:5120',
             'album_ids' => 'array',
             'album_ids.*' => 'integer|exists:albums,id',
+            'privacy_level' => 'required|in:public,private,draft',
         ]);
 
         $albumIds = collect($request->input('album_ids', []))
@@ -61,8 +82,10 @@ class GalleryController extends Controller
             abort_unless($ownedCount === $albumIds->count(), 403);
         }
 
+        $privacyLevel = $request->input('privacy_level', 'public');
+
         foreach ($request->file('images') as $file) {
-            $imageService->uploadImage($file, $albumIds->all());
+            $imageService->uploadImage($file, $albumIds->all(), $privacyLevel);
         }
 
         return redirect()->route('gallery.index')->with('success', 'Images uploaded successfully.');
@@ -74,6 +97,7 @@ class GalleryController extends Controller
             'new_title' => 'nullable|string|max:255',
             'album_ids' => 'array',
             'album_ids.*' => 'integer|exists:albums,id',
+            'privacy_level' => 'nullable|in:public,private,draft',
         ]);
 
         $image = Image::where('uuid', $uuid)->firstOrFail();
@@ -83,6 +107,11 @@ class GalleryController extends Controller
 
         if ($request->filled('new_title') && $request->new_title !== $image->title) {
             $image->title = $request->new_title;
+            $updated = true;
+        }
+
+        if ($request->filled('privacy_level') && $request->privacy_level !== $image->privacy_level) {
+            $image->privacy_level = $request->privacy_level;
             $updated = true;
         }
 

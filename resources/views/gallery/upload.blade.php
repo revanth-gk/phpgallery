@@ -43,6 +43,21 @@
                 @endforeach
             </div>
 
+            <label for="privacy_level" class="block font-semibold mt-4">Privacy Setting</label>
+            <select id="privacy_level" name="privacy_level" required 
+                    class="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all duration-300">
+                @foreach(\App\Models\Image::getPrivacyLevels() as $value => $label)
+                    <option value="{{ $value }}" {{ $value === 'public' ? 'selected' : '' }}>
+                        {{ $label }}
+                    </option>
+                @endforeach
+            </select>
+            <p class="text-sm text-gray-600 mt-1">
+                <strong>Public:</strong> Visible in gallery and search results<br>
+                <strong>Private:</strong> Only visible to you when logged in<br>
+                <strong>Draft:</strong> Hidden from all galleries, accessible only via direct link
+            </p>
+
             <button type="submit" class="bg-blue-600 text-white px-4 py-2 rounded border border-blue-700">Upload</button>
         </form>
     </div>

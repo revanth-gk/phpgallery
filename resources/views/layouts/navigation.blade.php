@@ -25,6 +25,11 @@
                     <x-nav-link :href="route('ai.create')" :active="request()->routeIs('ai.create')">
                         {{ __('AI Generator') }}
                     </x-nav-link>
+                    @if(auth()->user()->isAdmin())
+                    <x-nav-link :href="route('admin.index')" :active="request()->routeIs('admin.*')">
+                        {{ __('Admin Panel') }}
+                    </x-nav-link>
+                    @endif
                     @endauth
                 </div>
             </div>
