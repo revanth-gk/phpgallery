@@ -18,8 +18,11 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /var/www/html
 
 # Copy and install dependencies
-COPY composer.json composer.lock package.json package-lock.json ./
-RUN composer install --no-dev --no-interaction && npm ci
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --ignore-platform-reqs
+
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
 
 # Copy app and build
 COPY . .
