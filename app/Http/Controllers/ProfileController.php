@@ -38,6 +38,38 @@ class ProfileController extends Controller
     }
 
     /**
+     * Update the user's AI settings.
+     */
+    public function updateAISettings(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ai_provider' => 'nullable|string|in:huggingface,openai,replicate',
+            'ai_model' => 'nullable|string|max:255',
+            'ai_api_key' => 'nullable|string|max:500',
+        ]);
+
+        $user = $request->user();
+        
+        // Only update fields that are provided
+        if (isset($validated['ai_provider'])) {
+            $user->ai_provider = $validated['ai_provider'];
+        }
+        
+        if (isset($validated['ai_model'])) {
+            $user->ai_model = $validated['ai_model'];
+        }
+        
+        // Only update API key if a new one is provided
+        if (!empty($validated['ai_api_key'])) {
+            $user->ai_api_key = $validated['ai_api_key'];
+        }
+
+        $user->save();
+
+        return Redirect::route('profile.edit')->with('ai-updated', true);
+    }
+
+    /**
      * Delete the user's account.
      */
     public function destroy(Request $request): RedirectResponse

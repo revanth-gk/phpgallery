@@ -15,15 +15,20 @@ class User extends Authenticatable implements MustVerifyEmail
         'name',
         'email',
         'password',
+        'ai_provider',
+        'ai_model',
+        'ai_api_key',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'ai_api_key',
     ];
 
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'ai_api_key' => 'encrypted',
     ];
 
     public function albums()
@@ -34,6 +39,42 @@ class User extends Authenticatable implements MustVerifyEmail
     public function images()
     {
         return $this->hasMany(Image::class);
+    }
+
+    /**
+     * Get available AI providers
+     */
+    public static function getAIProviders(): array
+    {
+        return [
+            'huggingface' => 'Hugging Face',
+            'openai' => 'OpenAI DALL-E',
+            'replicate' => 'Replicate',
+        ];
+    }
+
+    /**
+     * Get available models for the selected provider
+     */
+    public function getAvailableModels(): array
+    {
+        return match($this->ai_provider) {
+            'huggingface' => [
+                'black-forest-labs/FLUX.1-dev' => 'FLUX.1 Dev',
+                'stabilityai/stable-diffusion-2-1' => 'Stable Diffusion 2.1',
+                'runwayml/stable-diffusion-v1-5' => 'Stable Diffusion 1.5',
+                'CompVis/stable-diffusion-v1-4' => 'Stable Diffusion 1.4',
+            ],
+            'openai' => [
+                'dall-e-3' => 'DALL-E 3',
+                'dall-e-2' => 'DALL-E 2',
+            ],
+            'replicate' => [
+                'stability-ai/stable-diffusion' => 'Stable Diffusion',
+                'stability-ai/sdxl' => 'SDXL',
+            ],
+            default => [],
+        };
     }
 
     protected static function boot()

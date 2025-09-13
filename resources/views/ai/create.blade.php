@@ -21,6 +21,28 @@
                         </div>
                     @endif
 
+                    @auth
+                    <div class="mb-6 p-4 rounded-lg {{ auth()->user()->ai_provider ? 'bg-green-50 border border-green-200' : 'bg-yellow-50 border border-yellow-200' }}">
+                        @if(auth()->user()->ai_provider)
+                            <h4 class="font-medium text-green-800 mb-2">✅ Personal AI Configuration Active</h4>
+                            <p class="text-sm text-green-700 mb-2">
+                                Using your {{ auth()->user()->ai_provider }} account with model: {{ auth()->user()->ai_model }}
+                            </p>
+                            <a href="{{ route('profile.edit') }}" class="text-sm text-green-600 hover:text-green-800 underline">
+                                Manage AI Settings
+                            </a>
+                        @else
+                            <h4 class="font-medium text-yellow-800 mb-2">⚡ Set Up Your Own AI API</h4>
+                            <p class="text-sm text-yellow-700 mb-2">
+                                Currently using demo mode. Configure your own API key for better results and unlimited generations.
+                            </p>
+                            <a href="{{ route('profile.edit') }}" class="text-sm text-yellow-600 hover:text-yellow-800 underline">
+                                Configure AI Settings →
+                            </a>
+                        @endif
+                    </div>
+                    @endauth
+
                     <form method="POST" action="{{ route('ai.generate') }}">
                         @csrf
 

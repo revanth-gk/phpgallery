@@ -20,18 +20,28 @@ class AIImageService
             throw new \Exception('User must be authenticated to generate images');
         }
 
+        $user = Auth::user();
+        
+        // Determine provider and model
+        $provider = $user->ai_provider ?? 'demo';
+        $model = $user->ai_model ?? 'demo-model';
+
         $generation = AIGeneration::create([
             'user_id' => $userId,
-            'provider' => 'huggingface',
-            'model_name' => 'stabilityai/stable-diffusion-2-1',
+            'provider' => $provider,
+            'model_name' => $model,
             'prompt' => $prompt,
             'parameters' => $options,
             'status' => 'processing'
         ]);
 
         try {
-            // Check if we have a real AI service configured
-            if (env('HUGGINGFACE_API_KEY') || env('REPLICATE_API_TOKEN') || env('OPENAI_API_KEY')) {
+            // Check if user has configured their own AI settings
+            if ($user->ai_provider && $user->ai_api_key) {
+                $image = $this->generateWithUserSettings($user, $prompt, $options);
+            }
+            // Fallback to global environment settings
+            elseif (env('HUGGINGFACE_API_KEY') || env('REPLICATE_API_TOKEN') || env('OPENAI_API_KEY')) {
                 $image = $this->generateRealAIImage($prompt, $options);
             } else {
                 // Fallback to placeholder for demo purposes
@@ -120,6 +130,19 @@ class AIImageService
         }
 
         return $generation->refresh();
+    }
+
+    /**
+     * Generate image using user's personal AI settings
+     */
+    private function generateWithUserSettings($user, string $prompt, array $options = []): string
+    {
+        return match($user->ai_provider) {
+            'huggingface' => $this->generateWithHuggingFaceUser($user, $prompt, $options),
+            'openai' => $this->generateWithOpenAIUser($user, $prompt, $options),
+            'replicate' => $this->generateWithReplicateUser($user, $prompt, $options),
+            default => $this->createPlaceholderImage($prompt),
+        };
     }
 
     private function createPlaceholderImage(string $prompt): string
@@ -310,5 +333,87 @@ class AIImageService
         // TODO: Implement OpenAI DALL-E API call
         // For now, return placeholder
         return $this->createPlaceholderImage($prompt);
+    }
+
+    /**
+     * Generate image using user's Hugging Face settings
+     */
+    private function generateWithHuggingFaceUser($user, string $prompt, array $options = []): string
+    {
+        $apiKey = $user->ai_api_key;
+        $model = $user->ai_model ?: 'black-forest-labs/FLUX.1-dev';
+        
+        if (!$apiKey) {
+            throw new \Exception('Hugging Face API key not configured');
+        }
+        
+        // Enhance prompt with style if specified
+        $enhancedPrompt = $this->enhancePromptWithStyle($prompt, $options);
+        
+        try {
+            Log::info('Attempting user Hugging Face API call', ['model' => $model, 'prompt' => $enhancedPrompt]);
+            
+            // Parse size options
+            $size = $options['size'] ?? '512x512';
+            [$width, $height] = explode('x', $size);
+            
+            $response = Http::withHeaders([
+                'Authorization' => 'Bearer ' . $apiKey,
+                'Content-Type' => 'application/json',
+            ])->timeout(60)->post("https://api-inference.huggingface.co/models/{$model}", [
+                'inputs' => $enhancedPrompt,
+                'parameters' => [
+                    'num_inference_steps' => 20,
+                    'guidance_scale' => 7.5,
+                    'width' => (int)$width,
+                    'height' => (int)$height,
+                ]
+            ]);
+            
+            Log::info('User Hugging Face API response', ['status' => $response->status(), 'length' => strlen($response->body())]);
+            
+            if ($response->successful()) {
+                $imageData = $response->body();
+                
+                // Validate that we received image data
+                if (strlen($imageData) < 1000) {
+                    $errorData = json_decode($imageData, true);
+                    if (isset($errorData['error'])) {
+                        Log::error('User Hugging Face API Error', ['error' => $errorData['error']]);
+                        throw new \Exception('Hugging Face API Error: ' . $errorData['error']);
+                    }
+                    throw new \Exception('Invalid image data received from Hugging Face');
+                }
+                
+                Log::info('Successfully received image from user Hugging Face', ['size' => strlen($imageData)]);
+                return $imageData;
+            } else {
+                $errorData = $response->json();
+                $errorMessage = $errorData['error'] ?? 'Unknown error from Hugging Face API';
+                throw new \Exception('Hugging Face API Error (' . $response->status() . '): ' . $errorMessage);
+            }
+            
+        } catch (\Exception $e) {
+            Log::error('User Hugging Face API failed: ' . $e->getMessage());
+            return $this->createPlaceholderImage($prompt . ' [API Error: ' . $e->getMessage() . ']');
+        }
+    }
+
+    /**
+     * Generate image using user's OpenAI settings
+     */
+    private function generateWithOpenAIUser($user, string $prompt, array $options = []): string
+    {
+        // TODO: Implement OpenAI DALL-E API call with user settings
+        return $this->createPlaceholderImage($prompt . ' [OpenAI integration coming soon]');
+    }
+
+    /**
+     * Generate image using user's Replicate settings
+     */
+    private function generateWithReplicateUser($user, string $prompt, array $options = []): string
+    {
+        // TODO: Implement Replicate API call with user settings
+        return $this->createPlaceholderImage($prompt . ' [Replicate integration coming soon]');
     }
 }

@@ -41,6 +41,7 @@ Route::middleware('auth')->group(function () {
     // Profile routes for Breeze views (delete-user-form references route('profile.destroy'))
     Route::get('/profile', [\App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('/profile/ai', [\App\Http\Controllers\ProfileController::class, 'updateAISettings'])->name('profile.ai.update');
     Route::delete('/profile', [\App\Http\Controllers\ProfileController::class, 'destroy'])->name('profile.destroy');
 
     Route::get('/dashboard', function () {

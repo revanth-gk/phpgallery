@@ -2,12 +2,16 @@ FROM php:8.2-apache
 
 # Install OS dependencies, Node.js, and PHP extensions
 RUN apt-get update && \
-    apt-get install -y libpq-dev libzip-dev zip curl gnupg git && \
+    apt-get install -y libpq-dev libzip-dev zip curl gnupg git \
+                       libfreetype6-dev libjpeg62-turbo-dev libpng-dev \
+                       libwebp-dev libxpm-dev && \
     curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && \
     apt-get install -y nodejs && \
     rm -rf /var/lib/apt/lists/*
 
-RUN docker-php-ext-install pdo pdo_pgsql zip bcmath pcntl
+# Configure and install GD extension with support for JPEG, PNG, WebP, XPM, and FreeType
+RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp --with-xpm
+RUN docker-php-ext-install pdo pdo_pgsql zip bcmath pcntl gd exif
 
 RUN a2enmod rewrite
 
