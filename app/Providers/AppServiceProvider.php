@@ -57,5 +57,35 @@ class AppServiceProvider extends ServiceProvider
         Blade::directive('secureAsset', function ($expression) {
             return "<?php echo secure_asset($expression); ?>";
         });
+        
+        // Handle missing Vite manifest gracefully
+        $this->app->singleton(\Illuminate\Foundation\Vite::class, function ($app) {
+            $vite = new \Illuminate\Foundation\Vite();
+            
+            // Check if manifest exists, if not, create a basic fallback
+            $manifestPath = public_path('build/.vite/manifest.json');
+            $legacyManifestPath = public_path('build/manifest.json');
+            
+            if (!file_exists($manifestPath) && !file_exists($legacyManifestPath) && config('app.env') === 'production') {
+                // Create basic manifest structure if missing
+                if (!is_dir(dirname($manifestPath))) {
+                    mkdir(dirname($manifestPath), 0755, true);
+                }
+                file_put_contents($manifestPath, json_encode([
+                    'resources/css/app.css' => [
+                        'file' => 'assets/app.css',
+                        'src' => 'resources/css/app.css',
+                        'isEntry' => true
+                    ],
+                    'resources/js/app.js' => [
+                        'file' => 'assets/app.js',
+                        'src' => 'resources/js/app.js',
+                        'isEntry' => true
+                    ]
+                ], JSON_PRETTY_PRINT));
+            }
+            
+            return $vite;
+        });
     }
 }

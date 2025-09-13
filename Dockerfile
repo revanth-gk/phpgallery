@@ -17,8 +17,8 @@ RUN a2enmod rewrite
 
 WORKDIR /var/www/html
 
-# Copy app code
-COPY . .
+# Copy composer files first for better caching
+COPY composer.json composer.lock ./
 
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
@@ -26,24 +26,46 @@ COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 # Install PHP dependencies without dev packages
 RUN composer install --optimize-autoloader --no-dev --no-interaction
 
-# Install Node.js deps and build Vite assets (only if package.json exists)
-RUN if [ -f package.json ]; then npm install; npm run build; fi
+# Copy package files for Node.js dependencies
+COPY package.json package-lock.json ./
+
+# Install Node.js dependencies
+RUN npm ci --production=false
+
+# Copy app code (after dependencies to leverage Docker layer caching)
+COPY . .
+
+# Build Vite assets for production
+RUN npm run build
+
+# Ensure build directory exists and has correct permissions
+RUN mkdir -p /var/www/html/public/build && \
+    chown -R www-data:www-data /var/www/html/public/build
 
 # Create directories for AI-generated images and thumbnails
 RUN mkdir -p /var/www/html/public/images /var/www/html/public/thumbnails
 
 # Fix permissions for writes
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public/images /var/www/html/public/thumbnails
-RUN chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public/images /var/www/html/public/thumbnails
+RUN chown -R www-data:www-data /var/www/html/storage \
+                                /var/www/html/bootstrap/cache \
+                                /var/www/html/public/images \
+                                /var/www/html/public/thumbnails \
+                                /var/www/html/public/build
+
+RUN chmod -R 775 /var/www/html/storage \
+                 /var/www/html/bootstrap/cache \
+                 /var/www/html/public/images \
+                 /var/www/html/public/thumbnails \
+                 /var/www/html/public/build
 
 # Configure Apache for Laravel public directory
 RUN sed -i 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf
 
 # Startup script: clear config/cache, run session migration, migrate db, start Apache
 RUN echo '#!/bin/sh\n\
-mkdir -p /var/www/html/public/images /var/www/html/public/thumbnails\n\
-chown -R www-data:www-data /var/www/html/public/images /var/www/html/public/thumbnails\n\
-chmod -R 775 /var/www/html/public/images /var/www/html/public/thumbnails\n\
+mkdir -p /var/www/html/public/images /var/www/html/public/thumbnails /var/www/html/public/build /var/www/html/public/build/.vite /var/www/html/public/build/assets\n\
+chown -R www-data:www-data /var/www/html/public/images /var/www/html/public/thumbnails /var/www/html/public/build\n\
+chmod -R 775 /var/www/html/public/images /var/www/html/public/thumbnails /var/www/html/public/build\n\
 php artisan config:clear\n\
 php artisan cache:clear\n\
 php artisan view:clear\n\
