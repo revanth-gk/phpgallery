@@ -17,10 +17,11 @@ class ImageService
 
         $file->storeAs('images', $filename, 'public');
 
-        // For local development on Windows, also copy to public directory
-        if (app()->environment('local')) {
-            copy($file->getRealPath(), public_path('images/' . $filename));
+        // Also copy to public directory for direct access (needed for production)
+        if (!file_exists(public_path('images'))) {
+            mkdir(public_path('images'), 0755, true);
         }
+        copy($file->getRealPath(), public_path('images/' . $filename));
 
         $image = InterventionImage::make($file);
 
@@ -31,10 +32,11 @@ class ImageService
         });
         $thumbnail->save(storage_path("app/public/thumbnails/{$filename}"));
 
-        // For local development, also save thumbnail to public directory
-        if (app()->environment('local')) {
-            $thumbnail->save(public_path("thumbnails/{$filename}"));
+        // Also save thumbnail to public directory for direct access
+        if (!file_exists(public_path('thumbnails'))) {
+            mkdir(public_path('thumbnails'), 0755, true);
         }
+        $thumbnail->save(public_path("thumbnails/{$filename}"));
 
         $exif = [];
         try {

@@ -59,41 +59,35 @@ class AIImageService
                 Storage::makeDirectory('public/thumbnails');
             }
             
-            // Ensure public directories exist for local development
-            if (app()->environment('local')) {
-                if (!file_exists(public_path('images'))) {
-                    mkdir(public_path('images'), 0755, true);
-                }
-                if (!file_exists(public_path('thumbnails'))) {
-                    mkdir(public_path('thumbnails'), 0755, true);
-                }
+            // Ensure public directories exist for all environments
+            if (!file_exists(public_path('images'))) {
+                mkdir(public_path('images'), 0755, true);
+            }
+            if (!file_exists(public_path('thumbnails'))) {
+                mkdir(public_path('thumbnails'), 0755, true);
             }
 
             // Save the main image to storage
             Storage::put('public/' . $path, $image);
             Log::info('Saved main image to storage', ['path' => 'public/' . $path]);
 
-            // For local development, also save to public directory
-            if (app()->environment('local')) {
-                file_put_contents(public_path('images' . DIRECTORY_SEPARATOR . $filename), $image);
-                Log::info('Saved main image to public directory', ['path' => public_path('images' . DIRECTORY_SEPARATOR . $filename)]);
-            }
+            // Also save to public directory for direct access (needed for production)
+            file_put_contents(public_path('images' . DIRECTORY_SEPARATOR . $filename), $image);
+            Log::info('Saved main image to public directory', ['path' => public_path('images' . DIRECTORY_SEPARATOR . $filename)]);
 
             // Create intervention image from the raw data
             $intervention = InterventionImage::make($image);
             $thumbnail = clone $intervention;
             $thumbnail->fit(300, 300);
             
-            // Save thumbnail to storage (fix Windows path issue)
+            // Save thumbnail to storage
             $thumbnailData = $thumbnail->encode('jpg', 85);
             Storage::put('public/thumbnails/' . $filename, $thumbnailData);
             Log::info('Saved thumbnail to storage', ['path' => 'public/thumbnails/' . $filename]);
 
-            // For local development, also save thumbnail to public directory
-            if (app()->environment('local')) {
-                $thumbnail->save(public_path('thumbnails' . DIRECTORY_SEPARATOR . $filename));
-                Log::info('Saved thumbnail to public directory', ['path' => public_path('thumbnails' . DIRECTORY_SEPARATOR . $filename)]);
-            }
+            // Also save thumbnail to public directory for direct access (needed for production)
+            $thumbnail->save(public_path('thumbnails' . DIRECTORY_SEPARATOR . $filename));
+            Log::info('Saved thumbnail to public directory', ['path' => public_path('thumbnails' . DIRECTORY_SEPARATOR . $filename)]);
 
             // Get file size safely
             $imageSize = 0;

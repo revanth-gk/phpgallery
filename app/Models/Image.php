@@ -50,10 +50,11 @@ class Image extends Model
      */
     public function getUrlAttribute()
     {
-        // For local development, try to serve from public/images first, fallback to storage
-        if (app()->environment('local') && file_exists(public_path('images/' . $this->filename))) {
+        // Try to serve from public/images first (for all environments)
+        if (file_exists(public_path('images/' . $this->filename))) {
             return asset('images/' . $this->filename);
         }
+        // Fallback to storage (symlinked)
         return asset('storage/images/' . $this->filename);
     }
 
@@ -62,10 +63,11 @@ class Image extends Model
      */
     public function getThumbnailAttribute()
     {
-        // For local development, try to serve from public/thumbnails first, fallback to storage
-        if (app()->environment('local') && file_exists(public_path('thumbnails/' . $this->filename))) {
+        // Try to serve from public/thumbnails first (for all environments)
+        if (file_exists(public_path('thumbnails/' . $this->filename))) {
             return asset('thumbnails/' . $this->filename);
         }
+        // Fallback to storage (symlinked)
         return asset('storage/thumbnails/' . $this->filename);
     }
 
