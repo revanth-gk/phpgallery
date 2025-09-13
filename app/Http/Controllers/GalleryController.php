@@ -6,6 +6,7 @@ use App\Models\Image;
 use App\Models\Album;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use App\Services\ImageService;
 
@@ -16,9 +17,9 @@ class GalleryController extends Controller
         // Show public images from all users (Pinterest-style) or user's own images based on view parameter
         $view = $request->input('view', 'public'); // 'public' or 'mine'
         
-        if ($view === 'mine' && auth()->check()) {
+        if ($view === 'mine' && Auth::check()) {
             // Show all user's images (including private and draft)
-            $query = Image::with(['user', 'albums', 'likes'])->where('user_id', auth()->id())->latest();
+            $query = Image::with(['user', 'albums', 'likes'])->where('user_id', Auth::id())->latest();
         } else {
             // Show only public images for the public gallery
             $query = Image::with(['user', 'albums', 'likes'])
@@ -41,8 +42,8 @@ class GalleryController extends Controller
         
         // Only show user's albums when viewing 'mine'
         $albums = [];
-        if ($view === 'mine' && auth()->check()) {
-            $albums = Album::where('user_id', auth()->id())->withCount('images')->get();
+        if ($view === 'mine' && Auth::check()) {
+            $albums = Album::where('user_id', Auth::id())->withCount('images')->get();
         }
 
         return view('gallery.index', compact('images', 'albums', 'view'));
@@ -60,7 +61,7 @@ class GalleryController extends Controller
 
     public function upload()
     {
-        $albums = Album::where('user_id', auth()->id())->orderBy('name')->get();
+        $albums = Album::where('user_id', Auth::id())->orderBy('name')->get();
         return view('gallery.upload', compact('albums'));
     }
 
@@ -78,7 +79,7 @@ class GalleryController extends Controller
             ->unique()
             ->values();
         if ($albumIds->isNotEmpty()) {
-            $ownedCount = Album::where('user_id', auth()->id())->whereIn('id', $albumIds)->count();
+            $ownedCount = Album::where('user_id', Auth::id())->whereIn('id', $albumIds)->count();
             abort_unless($ownedCount === $albumIds->count(), 403);
         }
 
@@ -118,7 +119,7 @@ class GalleryController extends Controller
         if ($request->has('album_ids')) {
             $albumIds = collect($request->input('album_ids', []))->filter()->unique();
             if ($albumIds->isNotEmpty()) {
-                $ownedCount = Album::where('user_id', auth()->id())->whereIn('id', $albumIds)->count();
+                $ownedCount = Album::where('user_id', Auth::id())->whereIn('id', $albumIds)->count();
                 abort_unless($ownedCount === $albumIds->count(), 403);
             }
             $image->albums()->sync($albumIds->all());

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Auth;
 
 class Image extends Model
 {
@@ -168,7 +169,7 @@ class Image extends Model
     public function isLikedByUser($userId = null)
     {
         /** @var \Illuminate\Contracts\Auth\Authenticatable|null $user */
-        $user = auth()->user();
+        $user = Auth::user();
         $userId = $userId ?? ($user ? $user->getAuthIdentifier() : null);
         
         if (!$userId) {
