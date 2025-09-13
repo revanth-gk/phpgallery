@@ -36,6 +36,8 @@ RUN sed -i 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available
 RUN echo '#!/bin/sh\n\
 php artisan config:clear\n\
 php artisan cache:clear\n\
+php artisan view:clear\n\
+php artisan route:clear\n\
 php artisan session:table || true\n\
 php artisan migrate --force\n\
 apache2-foreground\n' > /usr/local/bin/startup.sh
