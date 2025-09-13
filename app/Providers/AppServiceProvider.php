@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Blade;
 use App\Services\ImageService;
 
 class AppServiceProvider extends ServiceProvider
@@ -25,15 +27,35 @@ class AppServiceProvider extends ServiceProvider
         if (config('app.env') === 'production') {
             URL::forceScheme('https');
             
-            // Force root URL to match the current domain
-            if (!empty($_SERVER['HTTP_HOST'])) {
-                $currentDomain = 'https://' . $_SERVER['HTTP_HOST'];
+            // Get the current domain from the request
+            $currentHost = $_SERVER['HTTP_HOST'] ?? null;
+            
+            if ($currentHost) {
+                $currentDomain = 'https://' . $currentHost;
+                
+                // Force Laravel to use the current domain for all URL generation
                 URL::forceRootUrl($currentDomain);
                 
-                // Also update the asset URL configuration dynamically
-                config(['app.url' => $currentDomain]);
-                config(['app.asset_url' => $currentDomain]);
+                // Override configuration at runtime
+                Config::set('app.url', $currentDomain);
+                Config::set('app.asset_url', $currentDomain);
+                
+                // Ensure Vite uses correct asset URLs
+                if (!app()->environment('local')) {
+                    $this->app->bind('vite', function () use ($currentDomain) {
+                        return new \Illuminate\Foundation\Vite([
+                            'build_directory' => 'build',
+                            'hot_file' => public_path('hot'),
+                            'asset_url' => $currentDomain,
+                        ]);
+                    });
+                }
             }
         }
+        
+        // Register custom Blade directive for safe asset URLs
+        Blade::directive('secureAsset', function ($expression) {
+            return "<?php echo secure_asset($expression); ?>";
+        });
     }
 }

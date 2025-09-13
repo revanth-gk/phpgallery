@@ -14,5 +14,9 @@ export default defineConfig({
                 manualChunks: undefined,
             },
         },
+        manifest: true,
+        outDir: 'public/build',
+        assetsDir: 'assets',
     },
+    base: './',
 });

@@ -13,6 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Trust proxies for HTTPS URL generation
         $middleware->trustProxies(at: '*');
+        
+        // Add middleware to set correct asset URLs
+        $middleware->web(\App\Http\Middleware\SetCorrectAssetUrls::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
