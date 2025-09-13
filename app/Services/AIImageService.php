@@ -51,29 +51,49 @@ class AIImageService
             $filename = 'ai_' . Str::uuid() . '.jpg';
             $path = "images/{$filename}";
 
-            // Ensure directories exist
-            if (!Storage::exists('public/images')) {
-                Storage::makeDirectory('public/images');
-            }
-            if (!Storage::exists('public/thumbnails')) {
-                Storage::makeDirectory('public/thumbnails');
+            // Ensure directories exist with proper error handling
+            try {
+                if (!Storage::exists('public/images')) {
+                    Storage::makeDirectory('public/images');
+                }
+                if (!Storage::exists('public/thumbnails')) {
+                    Storage::makeDirectory('public/thumbnails');
+                }
+            } catch (\Exception $e) {
+                Log::warning('Failed to create storage directories', ['error' => $e->getMessage()]);
             }
             
-            // Ensure public directories exist for all environments
-            if (!file_exists(public_path('images'))) {
-                mkdir(public_path('images'), 0755, true);
-            }
-            if (!file_exists(public_path('thumbnails'))) {
-                mkdir(public_path('thumbnails'), 0755, true);
+            // Ensure public directories exist for all environments with proper error handling
+            try {
+                if (!file_exists(public_path('images'))) {
+                    if (!mkdir(public_path('images'), 0775, true) && !is_dir(public_path('images'))) {
+                        throw new \Exception('Failed to create images directory');
+                    }
+                }
+                if (!file_exists(public_path('thumbnails'))) {
+                    if (!mkdir(public_path('thumbnails'), 0775, true) && !is_dir(public_path('thumbnails'))) {
+                        throw new \Exception('Failed to create thumbnails directory');
+                    }
+                }
+            } catch (\Exception $e) {
+                Log::warning('Failed to create public directories', ['error' => $e->getMessage()]);
             }
 
             // Save the main image to storage
             Storage::put('public/' . $path, $image);
             Log::info('Saved main image to storage', ['path' => 'public/' . $path]);
 
-            // Also save to public directory for direct access (needed for production)
-            file_put_contents(public_path('images' . DIRECTORY_SEPARATOR . $filename), $image);
-            Log::info('Saved main image to public directory', ['path' => public_path('images' . DIRECTORY_SEPARATOR . $filename)]);
+            // Try to save to public directory for direct access (needed for production)
+            try {
+                $publicImagePath = public_path('images' . DIRECTORY_SEPARATOR . $filename);
+                if (file_put_contents($publicImagePath, $image) === false) {
+                    throw new \Exception('Failed to write image file');
+                }
+                Log::info('Saved main image to public directory', ['path' => $publicImagePath]);
+            } catch (\Exception $e) {
+                Log::warning('Failed to save image to public directory', ['error' => $e->getMessage(), 'path' => public_path('images')]);
+                // Continue execution - we still have the storage version
+            }
 
             // Create intervention image from the raw data
             $intervention = InterventionImage::make($image);
@@ -85,9 +105,17 @@ class AIImageService
             Storage::put('public/thumbnails/' . $filename, $thumbnailData);
             Log::info('Saved thumbnail to storage', ['path' => 'public/thumbnails/' . $filename]);
 
-            // Also save thumbnail to public directory for direct access (needed for production)
-            $thumbnail->save(public_path('thumbnails' . DIRECTORY_SEPARATOR . $filename));
-            Log::info('Saved thumbnail to public directory', ['path' => public_path('thumbnails' . DIRECTORY_SEPARATOR . $filename)]);
+            // Try to save thumbnail to public directory for direct access (needed for production)
+            try {
+                $publicThumbnailPath = public_path('thumbnails' . DIRECTORY_SEPARATOR . $filename);
+                if (!$thumbnail->save($publicThumbnailPath)) {
+                    throw new \Exception('Failed to save thumbnail file');
+                }
+                Log::info('Saved thumbnail to public directory', ['path' => $publicThumbnailPath]);
+            } catch (\Exception $e) {
+                Log::warning('Failed to save thumbnail to public directory', ['error' => $e->getMessage(), 'path' => public_path('thumbnails')]);
+                // Continue execution - we still have the storage version
+            }
 
             // Get file size safely
             $imageSize = 0;

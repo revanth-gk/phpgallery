@@ -29,15 +29,21 @@ RUN composer install --optimize-autoloader --no-dev --no-interaction
 # Install Node.js deps and build Vite assets (only if package.json exists)
 RUN if [ -f package.json ]; then npm install; npm run build; fi
 
+# Create directories for AI-generated images and thumbnails
+RUN mkdir -p /var/www/html/public/images /var/www/html/public/thumbnails
+
 # Fix permissions for writes
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
-RUN chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public/images /var/www/html/public/thumbnails
+RUN chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public/images /var/www/html/public/thumbnails
 
 # Configure Apache for Laravel public directory
 RUN sed -i 's!/var/www/html!/var/www/html/public!g' /etc/apache2/sites-available/000-default.conf
 
 # Startup script: clear config/cache, run session migration, migrate db, start Apache
 RUN echo '#!/bin/sh\n\
+mkdir -p /var/www/html/public/images /var/www/html/public/thumbnails\n\
+chown -R www-data:www-data /var/www/html/public/images /var/www/html/public/thumbnails\n\
+chmod -R 775 /var/www/html/public/images /var/www/html/public/thumbnails\n\
 php artisan config:clear\n\
 php artisan cache:clear\n\
 php artisan view:clear\n\
