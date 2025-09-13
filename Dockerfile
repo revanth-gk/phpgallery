@@ -2,7 +2,7 @@ FROM php:8.2-apache
 
 # Install only essential dependencies
 RUN apt-get update && apt-get install -y \
-    libzip-dev zip unzip git \
+    libpq-dev libzip-dev zip unzip git \
     && docker-php-ext-install zip pdo pdo_pgsql \
     && a2enmod rewrite \
     && rm -rf /var/lib/apt/lists/*
